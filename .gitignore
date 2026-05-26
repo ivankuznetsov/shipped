@@ -1,0 +1,7 @@
+.hive-state
+.hive-state.lock
+.bundle
+Gemfile.lock
+*.gem
+pkg/
+coverage/

@@ -24,9 +24,9 @@ module Shipped
       when "pull-git"
         warn "pull-git: not yet implemented"
       when "init"
-        Shipped::InitCommand.new.run
+        exit Shipped::InitCommand.new.run
       when "install-timer"
-        Shipped::InstallTimerCommand.new.run
+        exit Shipped::InstallTimerCommand.new.run
       when "send"
         exit Shipped::SendCommand.new(dry_run: @argv.include?("--dry-run")).run
       when "help", "--help", "-h"
@@ -58,7 +58,7 @@ module Shipped
           shipped pull-git
           shipped init
           shipped install-timer
-          shipped send [--dry-run]
+          shipped send
           shipped --version
       U
     end

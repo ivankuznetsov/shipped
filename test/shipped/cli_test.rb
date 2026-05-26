@@ -11,7 +11,9 @@ module Shipped
       fake.expect(:run, 0)
 
       InitCommand.stub(:new, fake) do
-        CLI.new(%w[init]).run
+        error = assert_raises(SystemExit) { CLI.new(%w[init]).run }
+
+        assert_equal 0, error.status
       end
 
       fake.verify
@@ -22,7 +24,9 @@ module Shipped
       fake.expect(:run, 0)
 
       InstallTimerCommand.stub(:new, fake) do
-        CLI.new(%w[install-timer]).run
+        error = assert_raises(SystemExit) { CLI.new(%w[install-timer]).run }
+
+        assert_equal 0, error.status
       end
 
       fake.verify
@@ -67,7 +71,8 @@ module Shipped
 
       assert_includes stderr, "shipped init"
       assert_includes stderr, "shipped install-timer"
-      assert_includes stderr, "shipped send [--dry-run]"
+      assert_includes stderr, "shipped send"
+      refute_includes stderr, "--dry-run"
     end
   end
 end

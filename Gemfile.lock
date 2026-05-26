@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    shipped (0.1.0)
+    shipped (0.2.0)
       racc (~> 1.8)
       tomlrb (~> 2.0)
 

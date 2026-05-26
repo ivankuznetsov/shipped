@@ -1,6 +1,6 @@
 Gem::Specification.new do |spec|
   spec.name          = "shipped"
-  spec.version       = "0.1.0"
+  spec.version       = "0.2.0"
   spec.authors       = ["Hive Demo"]
   spec.email         = ["demo@hive.dev"]
 

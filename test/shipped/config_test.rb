@@ -146,6 +146,57 @@ module Shipped
       end
     end
 
+    def test_write_round_trips_backslashes_through_load
+      Dir.mktmpdir do |dir|
+        with_config_path File.join(dir, "config.toml") do
+          Config.write(
+            repo: "owner/name",
+            telegram: {
+              bot_token: "tok\\en\\with\\slashes",
+              chat_ids: [123]
+            },
+            schedule: { cron: "0 9 * * *" }
+          )
+
+          config = Config.load
+
+          assert_equal "tok\\en\\with\\slashes", config.bot_token
+        end
+      end
+    end
+
+    def test_write_persists_owner_only_permissions
+      skip "chmod test relies on POSIX file permissions" if Gem.win_platform?
+
+      Dir.mktmpdir do |dir|
+        config_path = File.join(dir, "config.toml")
+        with_config_path config_path do
+          Config.write(
+            repo: "owner/name",
+            telegram: {
+              bot_token: "token",
+              chat_ids: [123]
+            },
+            schedule: { cron: "0 9 * * *" }
+          )
+
+          mode = File.stat(config_path).mode & 0o777
+          assert_equal 0o600, mode, "expected config file to be chmod 0600"
+        end
+      end
+    end
+
+    def test_missing_telegram_section_aborts_with_helpful_message
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "missing [telegram] section"
+    end
+
     private
 
     def capture_abort_for(contents)

@@ -26,7 +26,7 @@ module Shipped
         validate_chat_ids(telegram["chat_ids"]),
         validate_cron(schedule["cron"])
       ).freeze
-    rescue Tomlrb::ParseError => e
+    rescue Tomlrb::ParseError, SystemCallError, IOError => e
       abort "shipped: config error: #{e.message}"
     end
 
@@ -34,6 +34,7 @@ module Shipped
       config_path = path
       FileUtils.mkdir_p(File.dirname(config_path))
       File.write(config_path, serialize(hash))
+      File.chmod(0o600, config_path)
     end
 
     def serialize(hash)
@@ -61,7 +62,7 @@ module Shipped
 
     def nested_table(data, key)
       value = data[key]
-      return {} if value.nil?
+      abort "shipped: config error: missing [#{key}] section" if value.nil?
       return value if value.is_a?(Hash)
 
       abort "shipped: config error: #{key} must be a table"

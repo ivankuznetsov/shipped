@@ -43,7 +43,7 @@ module Shipped
       chat_ids.each do |chat_id|
         client.send_message(chat_id: chat_id, text: text)
       rescue Telegram::Error => e
-        @stderr.puts "shipped: telegram error for chat=#{chat_id}: #{e.message}"
+        @stderr.puts "shipped: telegram error: #{e.message}"
         failures << e
       end
       failures

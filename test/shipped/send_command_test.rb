@@ -65,7 +65,7 @@ module Shipped
       end
 
       assert_equal [123, 456], client.sent.map(&:first)
-      assert_includes stderr.string, "shipped: telegram error for chat=123"
+      assert_includes stderr.string, "shipped: telegram error: chat=123"
       assert_includes stderr.string, "chat not found"
     end
 

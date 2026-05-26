@@ -10,6 +10,8 @@ require "shipped/config"
 module Shipped
   class InstallTimerCommand
     CRON_ERROR = "shipped: only 'min hour * * *' cron expressions are supported in v1"
+    LAUNCHD_EMPTY_INTERVAL_ERROR =
+      "shipped: launchd requires at least one of minute or hour to be set; '* * * * *' is not supported on macOS"
     LABEL = "dev.shipped.send"
 
     Schedule = Struct.new(:minute, :hour)
@@ -22,7 +24,8 @@ module Shipped
       home: Dir.home,
       uid: Process.uid,
       stdout: $stdout,
-      stderr: $stderr
+      stderr: $stderr,
+      path: ENV["PATH"].to_s
     )
       @writer = writer
       @runner = runner
@@ -32,6 +35,7 @@ module Shipped
       @uid = uid
       @stdout = stdout
       @stderr = stderr
+      @path = path
     end
 
     def run
@@ -98,6 +102,8 @@ module Shipped
     end
 
     def install_launchd(schedule)
+      fail!(LAUNCHD_EMPTY_INTERVAL_ERROR) if schedule.minute == "*" && schedule.hour == "*"
+
       plist_path = File.join(@home, "Library", "LaunchAgents", "#{LABEL}.plist")
       @writer.write(plist_path, launchd_plist(schedule))
 
@@ -114,6 +120,7 @@ module Shipped
 
         [Service]
         Type=oneshot
+        Environment=PATH=#{@path}
         ExecStart=#{shipped_bin} send
       SERVICE
     end
@@ -157,6 +164,11 @@ module Shipped
             <string>#{xml(shipped_bin)}</string>
             <string>send</string>
           </array>
+          <key>EnvironmentVariables</key>
+          <dict>
+            <key>PATH</key>
+            <string>#{xml(@path)}</string>
+          </dict>
           <key>StartCalendarInterval</key>
           <dict>
         #{interval_lines.join("\n")}
@@ -183,9 +195,13 @@ module Shipped
     end
 
     def shipped_bin
-      @bin ||= Gem.bin_path("shipped", "shipped")
+      @bin ||= resolve_shipped_bin
+    end
+
+    def resolve_shipped_bin
+      Gem.bin_path("shipped", "shipped")
     rescue Gem::Exception
-      @bin ||= File.expand_path($PROGRAM_NAME)
+      File.expand_path($PROGRAM_NAME)
     end
 
     def xml(value)

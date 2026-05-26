@@ -22,6 +22,7 @@ module Shipped
           host_os: "linux-gnu",
           bin: "/usr/local/bin/shipped",
           home: "/home/test",
+          path: "/usr/local/bin:/usr/bin:/bin",
           stdout: StringIO.new,
           stderr: StringIO.new
         ).run
@@ -49,6 +50,7 @@ module Shipped
           bin: "/usr/local/bin/shipped",
           home: "/Users/test",
           uid: 501,
+          path: "/usr/local/bin:/usr/bin:/bin",
           stdout: StringIO.new,
           stderr: StringIO.new
         ).run
@@ -62,6 +64,53 @@ module Shipped
         ["launchctl", "bootout", "gui/501", path],
         ["launchctl", "bootstrap", "gui/501", path]
       ], runner.calls
+    end
+
+    def test_macos_rejects_all_star_cron_without_writing_files
+      writer = FakeWriter.new
+      stderr = StringIO.new
+
+      with_config("* * * * *") do
+        error = assert_raises(SystemExit) do
+          InstallTimerCommand.new(
+            writer: writer,
+            runner: FakeRunner.new,
+            host_os: "darwin22",
+            bin: "/usr/local/bin/shipped",
+            home: "/Users/test",
+            uid: 501,
+            stdout: StringIO.new,
+            stderr: stderr
+          ).run
+        end
+
+        assert_equal 1, error.status
+      end
+
+      assert_empty writer.writes
+      assert_includes stderr.string, "launchd requires at least one of minute or hour"
+    end
+
+    def test_shipped_bin_falls_back_to_program_name_when_gem_path_missing
+      writer = FakeWriter.new
+      runner = FakeRunner.new
+
+      Gem.stub(:bin_path, ->(*) { raise Gem::Exception, "not found" }) do
+        with_config("0 9 * * *") do
+          InstallTimerCommand.new(
+            writer: writer,
+            runner: runner,
+            host_os: "linux-gnu",
+            home: "/home/test",
+            path: "/usr/local/bin:/usr/bin:/bin",
+            stdout: StringIO.new,
+            stderr: StringIO.new
+          ).run
+        end
+      end
+
+      service = writer.writes.fetch("/home/test/.config/systemd/user/shipped.service")
+      assert_includes service, "ExecStart=#{File.expand_path($PROGRAM_NAME)} send"
     end
 
     def test_unsupported_cron_aborts_without_writing_files
@@ -126,6 +175,7 @@ module Shipped
 
         [Service]
         Type=oneshot
+        Environment=PATH=/usr/local/bin:/usr/bin:/bin
         ExecStart=/usr/local/bin/shipped send
       SERVICE
     end
@@ -157,6 +207,11 @@ module Shipped
             <string>/usr/local/bin/shipped</string>
             <string>send</string>
           </array>
+          <key>EnvironmentVariables</key>
+          <dict>
+            <key>PATH</key>
+            <string>/usr/local/bin:/usr/bin:/bin</string>
+          </dict>
           <key>StartCalendarInterval</key>
           <dict>
             <key>Hour</key>

@@ -77,7 +77,7 @@ module Shipped
     end
 
     def parse_time_field(field, range)
-      return "*" if field == "*"
+      return nil if field == "*"
       fail!(CRON_ERROR) unless field.match?(/\A\d+\z/)
 
       value = Integer(field, 10)
@@ -94,15 +94,20 @@ module Shipped
       @writer.write(service_path, systemd_service)
       @writer.write(timer_path, systemd_timer(schedule))
 
-      run!(["systemctl", "--user", "daemon-reload"])
-      run!(["systemctl", "--user", "enable", "--now", "shipped.timer"])
+      begin
+        run!(["systemctl", "--user", "daemon-reload"])
+        run!(["systemctl", "--user", "enable", "--now", "shipped.timer"])
+      rescue SystemExit
+        @stderr.puts "shipped: partial install left unit files at #{service_path} and #{timer_path}; remove them before retrying install-timer"
+        raise
+      end
 
       user = ENV.fetch("USER", "$USER")
       @stdout.puts "shipped: installed systemd user timer. If it does not fire while logged out, run: loginctl enable-linger #{user}"
     end
 
     def install_launchd(schedule)
-      fail!(LAUNCHD_EMPTY_INTERVAL_ERROR) if schedule.minute == "*" && schedule.hour == "*"
+      fail!(LAUNCHD_EMPTY_INTERVAL_ERROR) if schedule.minute.nil? && schedule.hour.nil?
 
       plist_path = File.join(@home, "Library", "LaunchAgents", "#{LABEL}.plist")
       @writer.write(plist_path, launchd_plist(schedule))
@@ -140,17 +145,21 @@ module Shipped
     end
 
     def systemd_calendar(schedule)
-      hour = schedule.hour == "*" ? "*" : format("%02d", schedule.hour)
-      minute = schedule.minute == "*" ? "*" : format("%02d", schedule.minute)
+      hour = schedule.hour.nil? ? "*" : format("%02d", schedule.hour)
+      minute = schedule.minute.nil? ? "*" : format("%02d", schedule.minute)
       "*-*-* #{hour}:#{minute}:00"
     end
 
     def launchd_plist(schedule)
       interval_lines = []
-      interval_lines << "    <key>Hour</key>" unless schedule.hour == "*"
-      interval_lines << "    <integer>#{schedule.hour}</integer>" unless schedule.hour == "*"
-      interval_lines << "    <key>Minute</key>" unless schedule.minute == "*"
-      interval_lines << "    <integer>#{schedule.minute}</integer>" unless schedule.minute == "*"
+      unless schedule.hour.nil?
+        interval_lines << "    <key>Hour</key>"
+        interval_lines << "    <integer>#{schedule.hour}</integer>"
+      end
+      unless schedule.minute.nil?
+        interval_lines << "    <key>Minute</key>"
+        interval_lines << "    <integer>#{schedule.minute}</integer>"
+      end
 
       <<~PLIST
         <?xml version="1.0" encoding="UTF-8"?>

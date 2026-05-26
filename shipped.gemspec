@@ -1,6 +1,6 @@
 Gem::Specification.new do |spec|
   spec.name          = "shipped"
-  spec.version       = "0.1.0"
+  spec.version       = "0.2.0"
   spec.authors       = ["Hive Demo"]
   spec.email         = ["demo@hive.dev"]
 
@@ -16,4 +16,7 @@ Gem::Specification.new do |spec|
   spec.files         = Dir["lib/**/*", "bin/*", "README.md", "LICENSE"]
   spec.executables   = ["shipped"]
   spec.require_paths = ["lib"]
+
+  spec.add_dependency "tomlrb", "~> 2.0"
+  spec.add_dependency "racc", "~> 1.8"
 end

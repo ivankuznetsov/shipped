@@ -23,6 +23,14 @@ module Shipped
         puts Shipped.report(since: since, format: format)
       when "pull-git"
         warn "pull-git: not yet implemented"
+      when "init"
+        exit Shipped::InitCommand.new.run
+      when "install-timer"
+        exit Shipped::InstallTimerCommand.new.run
+      when "send"
+        exit Shipped::SendCommand.new(dry_run: @argv.include?("--dry-run")).run
+      when "help", "--help", "-h"
+        puts usage
       when "--version", "-v"
         puts Shipped::VERSION
       else
@@ -48,6 +56,9 @@ module Shipped
           shipped add <text>
           shipped report [--since=today|week|month] [--format=markdown|telegram|plain]
           shipped pull-git
+          shipped init
+          shipped install-timer
+          shipped send
           shipped --version
       U
     end

@@ -10,8 +10,7 @@ module Shipped
 
     module_function
 
-    def merged_prs(repo:, window_start:, window_end:, now: Time.now)
-      window_end ||= now
+    def merged_prs(repo:, window_start:, window_end:)
       branch = default_branch(repo)
       stdout = run_gh(
         "api",

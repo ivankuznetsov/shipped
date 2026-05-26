@@ -16,4 +16,7 @@ Gem::Specification.new do |spec|
   spec.files         = Dir["lib/**/*", "bin/*", "README.md", "LICENSE"]
   spec.executables   = ["shipped"]
   spec.require_paths = ["lib"]
+
+  spec.add_dependency "tomlrb", "~> 2.0"
+  spec.add_dependency "racc", "~> 1.8"
 end

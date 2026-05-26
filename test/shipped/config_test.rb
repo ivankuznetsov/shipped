@@ -1,0 +1,165 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "shipped/config"
+
+module Shipped
+  class ConfigTest < Minitest::Test
+    def test_loads_valid_config
+      with_config <<~TOML do
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123, -456]
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+        config = Config.load
+
+        assert_equal "owner/name", config.repo
+        assert_equal "token", config.bot_token
+        assert_equal [123, -456], config.chat_ids
+        assert_equal "0 9 * * *", config.cron
+        assert_predicate config, :frozen?
+      end
+    end
+
+    def test_missing_file_aborts_with_helpful_message
+      Dir.mktmpdir do |dir|
+        with_config_path File.join(dir, "missing.toml") do
+          stderr = capture_abort { Config.load }
+
+          assert_includes stderr, "shipped: config not found"
+          assert_includes stderr, "Run 'shipped init' first"
+        end
+      end
+    end
+
+    def test_bad_repo_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "not-a-github-repo"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "repo"
+    end
+
+    def test_empty_bot_token_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = ""
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "telegram.bot_token"
+    end
+
+    def test_empty_chat_ids_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = []
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "telegram.chat_ids"
+    end
+
+    def test_non_integer_chat_id_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123, "abc"]
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "telegram.chat_ids"
+    end
+
+    def test_missing_cron_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+      TOML
+
+      assert_includes stderr, "schedule.cron"
+    end
+
+    def test_write_round_trips_through_load
+      Dir.mktmpdir do |dir|
+        with_config_path File.join(dir, "nested", "config.toml") do
+          Config.write(
+            repo: "owner/name",
+            telegram: {
+              bot_token: "token \"quoted\"",
+              chat_ids: [123, -456]
+            },
+            schedule: { cron: "30 18 * * *" }
+          )
+
+          config = Config.load
+
+          assert_equal "owner/name", config.repo
+          assert_equal "token \"quoted\"", config.bot_token
+          assert_equal [123, -456], config.chat_ids
+          assert_equal "30 18 * * *", config.cron
+        end
+      end
+    end
+
+    private
+
+    def capture_abort_for(contents)
+      with_config(contents) { capture_abort { Config.load } }
+    end
+
+    def capture_abort
+      _stdout, stderr = capture_io do
+        assert_raises(SystemExit) { yield }
+      end
+      stderr
+    end
+
+    def with_config(contents)
+      Dir.mktmpdir do |dir|
+        config_path = File.join(dir, "config.toml")
+        File.write(config_path, contents)
+        with_config_path(config_path) { yield }
+      end
+    end
+
+    def with_config_path(config_path)
+      previous = ENV["SHIPPED_CONFIG"]
+      ENV["SHIPPED_CONFIG"] = config_path
+      yield
+    ensure
+      ENV["SHIPPED_CONFIG"] = previous
+    end
+  end
+end

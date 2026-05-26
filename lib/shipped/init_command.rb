@@ -45,11 +45,13 @@ module Shipped
     end
 
     def prompt_chat_ids
+      hint = ""
       MAX_CHAT_ID_ATTEMPTS.times do
-        @stdout.print "Telegram chat ids (comma-separated integers): "
+        @stdout.print "Telegram chat ids (comma-separated integers)#{hint}: "
         return parse_chat_ids(@stdin.gets)
       rescue ArgumentError
         @stderr.puts "shipped: chat ids must be comma-separated integers"
+        hint = " (e.g. 123, -456)"
       end
 
       fail!("shipped: chat ids must be comma-separated integers")

@@ -2,6 +2,7 @@
 
 require "json"
 require "net/http"
+require "openssl"
 require "timeout"
 require "uri"
 
@@ -58,7 +59,12 @@ module Shipped
       )
     rescue Error
       raise
-    rescue Timeout::Error, SocketError, SystemCallError, IOError => e
+    rescue Timeout::Error,
+           SocketError,
+           SystemCallError,
+           IOError,
+           OpenSSL::SSL::SSLError,
+           Net::ProtocolError => e
       raise Error.new(chat_id: chat_id, status: nil, description: e.message)
     end
 

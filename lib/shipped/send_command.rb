@@ -39,13 +39,14 @@ module Shipped
     end
 
     def send_to_chats(client, chat_ids, text)
-      chat_ids.filter_map do |chat_id|
+      failures = []
+      chat_ids.each do |chat_id|
         client.send_message(chat_id: chat_id, text: text)
-        nil
       rescue Telegram::Error => e
         @stderr.puts "shipped: telegram error for chat=#{chat_id}: #{e.message}"
-        e
+        failures << e
       end
+      failures
     end
   end
 end

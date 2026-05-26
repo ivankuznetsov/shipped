@@ -18,11 +18,13 @@ module Shipped
       abort "shipped: config not found at #{config_path}. Run 'shipped init' first." unless File.exist?(config_path)
 
       data = Tomlrb.load_file(config_path)
+      telegram = nested_table(data, "telegram")
+      schedule = nested_table(data, "schedule")
       ConfigData.new(
         validate_repo(data["repo"]),
-        validate_bot_token(data.dig("telegram", "bot_token")),
-        validate_chat_ids(data.dig("telegram", "chat_ids")),
-        validate_cron(data.dig("schedule", "cron"))
+        validate_bot_token(telegram["bot_token"]),
+        validate_chat_ids(telegram["chat_ids"]),
+        validate_cron(schedule["cron"])
       ).freeze
     rescue Tomlrb::ParseError => e
       abort "shipped: config error: #{e.message}"
@@ -56,6 +58,15 @@ module Shipped
       value.to_s.gsub("\\", "\\\\\\").gsub("\"", "\\\"")
     end
     private_class_method :toml_string
+
+    def nested_table(data, key)
+      value = data[key]
+      return {} if value.nil?
+      return value if value.is_a?(Hash)
+
+      abort "shipped: config error: #{key} must be a table"
+    end
+    private_class_method :nested_table
 
     def validate_repo(value)
       return value if value.is_a?(String) && value.match?(%r{\A[^/\s]+/[^/\s]+\z})

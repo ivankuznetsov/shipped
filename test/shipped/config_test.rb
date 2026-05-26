@@ -111,6 +111,19 @@ module Shipped
       assert_includes stderr, "schedule.cron"
     end
 
+    def test_malformed_nested_table_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+        telegram = "not-a-table"
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "telegram"
+      assert_includes stderr, "must be a table"
+    end
+
     def test_write_round_trips_through_load
       Dir.mktmpdir do |dir|
         with_config_path File.join(dir, "nested", "config.toml") do

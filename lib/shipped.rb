@@ -6,10 +6,12 @@ require "shipped/report"
 require "shipped/config"
 require "shipped/repo"
 require "shipped/github"
+require "shipped/git_log"
 require "shipped/digest"
 require "shipped/telegram"
 require "shipped/init_command"
 require "shipped/send_command"
+require "shipped/pull_git_command"
 require "shipped/install_timer_command"
 
 # Top-level namespace for the `shipped` CLI.

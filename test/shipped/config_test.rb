@@ -22,7 +22,64 @@ module Shipped
         assert_equal "token", config.bot_token
         assert_equal [123, -456], config.chat_ids
         assert_equal "0 9 * * *", config.cron
+        assert_equal [], config.git_repos
         assert_predicate config, :frozen?
+      end
+    end
+
+    def test_loads_git_repos_when_configured
+      with_config <<~TOML do
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+
+        [git]
+        repos = ["~/Dev/foo", "/abs/bar"]
+      TOML
+        config = Config.load
+
+        assert_equal ["~/Dev/foo", "/abs/bar"], config.git_repos
+        assert_predicate config, :frozen?
+      end
+    end
+
+    def test_git_table_without_repos_loads_empty_list
+      with_config <<~TOML do
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+
+        [git]
+      TOML
+        assert_equal [], Config.load.git_repos
+      end
+    end
+
+    def test_empty_git_repos_list_is_valid
+      with_config <<~TOML do
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+
+        [git]
+        repos = []
+      TOML
+        assert_equal [], Config.load.git_repos
       end
     end
 
@@ -122,6 +179,77 @@ module Shipped
 
       assert_includes stderr, "telegram"
       assert_includes stderr, "must be a table"
+    end
+
+    def test_malformed_git_table_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+        git = "not-a-table"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+      TOML
+
+      assert_includes stderr, "git"
+      assert_includes stderr, "must be a table"
+    end
+
+    def test_non_array_git_repos_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+
+        [git]
+        repos = "~/Dev/foo"
+      TOML
+
+      assert_includes stderr, "git.repos"
+    end
+
+    def test_empty_string_git_repo_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+
+        [git]
+        repos = ["ok", ""]
+      TOML
+
+      assert_includes stderr, "git.repos"
+    end
+
+    def test_non_string_git_repo_aborts_with_field_name
+      stderr = capture_abort_for <<~TOML
+        repo = "owner/name"
+
+        [telegram]
+        bot_token = "token"
+        chat_ids = [123]
+
+        [schedule]
+        cron = "0 9 * * *"
+
+        [git]
+        repos = ["ok", 3]
+      TOML
+
+      assert_includes stderr, "git.repos"
     end
 
     def test_write_round_trips_through_load

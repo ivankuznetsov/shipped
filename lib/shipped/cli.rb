@@ -22,7 +22,7 @@ module Shipped
         format = parse_format
         puts Shipped.report(since: since, format: format)
       when "pull-git"
-        warn "pull-git: not yet implemented"
+        exit Shipped::PullGitCommand.new(since: parse_since, dry_run: @argv.include?("--dry-run")).run
       when "init"
         exit Shipped::InitCommand.new.run
       when "install-timer"
@@ -55,7 +55,7 @@ module Shipped
         usage:
           shipped add <text>
           shipped report [--since=today|week|month] [--format=markdown|telegram|plain]
-          shipped pull-git
+          shipped pull-git [--since=today|week|month] [--dry-run]
           shipped init
           shipped install-timer
           shipped send

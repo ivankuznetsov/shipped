@@ -21,13 +21,27 @@ gem install shipped
 shipped add "shipped the new digest feature"
 shipped report --since=today
 shipped report --format=telegram
-shipped pull-git
+shipped pull-git [--since=today|week|month] [--dry-run]
+```
+
+`pull-git` imports your own non-merge commits from local repos into the same
+daily markdown files used by `add`. It uses the commit author date, skips
+duplicates by short SHA, and defaults to today's commits. Preview without
+writing by passing `--dry-run`.
+
+By default, `pull-git` scans the current git repo. To scan several local repos,
+add a `[git]` section to `~/.config/shipped/config.toml`:
+
+```toml
+[git]
+repos = ["~/Dev/app", "~/Dev/library"]
 ```
 
 ## Storage
 
 Flat markdown files under `~/.local/share/shipped/YYYY-MM-DD.md`. No DB,
-human-readable, hackable.
+human-readable, hackable. Git imports are appended as lines like
+`- 09:15  Commit subject (repo abc1234)`.
 
 ## Status
 

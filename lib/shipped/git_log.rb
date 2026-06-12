@@ -37,7 +37,13 @@ module Shipped
     end
 
     def user_email(dir)
-      run_git(dir, "config", "user.email").strip
+      stdout, stderr, status = Open3.capture3("git", "-C", dir, "config", "user.email")
+      return stdout.strip if status.success?
+
+      first_line = stderr.lines.first&.strip
+      raise Error, first_line || "git user.email is not set"
+    rescue Errno::ENOENT
+      abort "shipped: git CLI not found in PATH"
     end
     private_class_method :user_email
 

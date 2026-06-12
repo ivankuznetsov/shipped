@@ -143,6 +143,19 @@ module Shipped
       end
     end
 
+    def test_unset_git_user_email_raises_non_fatal_error
+      capture = lambda do |*argv|
+        assert_equal ["git", "-C", "/repo", "config", "user.email"], argv
+        ["", "", Status.new(false)]
+      end
+
+      Open3.stub(:capture3, capture) do
+        error = assert_raises(GitLog::Error) { GitLog.commits(dir: "/repo", since_date: @since_date) }
+
+        assert_equal "git user.email is not set", error.message
+      end
+    end
+
     private
 
     def record(sha, author_time, author_email, subject)

@@ -64,6 +64,40 @@ module Shipped
       fake.verify
     end
 
+    def test_pull_git_dispatches_and_exits_with_return_value
+      fake = Minitest::Mock.new
+      fake.expect(:run, 6)
+
+      PullGitCommand.stub(:new, lambda { |since:, dry_run:|
+        assert_equal :today, since
+        refute dry_run
+        fake
+      }) do
+        error = assert_raises(SystemExit) { CLI.new(%w[pull-git]).run }
+
+        assert_equal 6, error.status
+      end
+
+      fake.verify
+    end
+
+    def test_pull_git_passes_since_and_dry_run_flags
+      fake = Minitest::Mock.new
+      fake.expect(:run, 0)
+
+      PullGitCommand.stub(:new, lambda { |since:, dry_run:|
+        assert_equal :week, since
+        assert dry_run
+        fake
+      }) do
+        error = assert_raises(SystemExit) { CLI.new(%w[pull-git --since=week --dry-run]).run }
+
+        assert_equal 0, error.status
+      end
+
+      fake.verify
+    end
+
     def test_unknown_subcommand_aborts_with_updated_usage
       _stdout, stderr = capture_io do
         assert_raises(SystemExit) { CLI.new(%w[wat]).run }
@@ -72,7 +106,10 @@ module Shipped
       assert_includes stderr, "shipped init"
       assert_includes stderr, "shipped install-timer"
       assert_includes stderr, "shipped send"
-      refute_includes stderr, "--dry-run"
+      assert_includes stderr, "shipped pull-git [--since=today|week|month] [--dry-run]"
+
+      send_line = stderr.lines.find { |line| line.include?("shipped send") }
+      refute_includes send_line, "--dry-run"
     end
   end
 end
